@@ -124,6 +124,11 @@ Loop splitting variants (i.e. splitting the loop iterating over particle data to
 pack them into buffers in multiple loops instead of a single iteration per
 particle) can be selected using the `--with-loop-split=<value>` flag.
 
+The memory layout of the GPU transfer buffers (AoS, as in SWIFT, or SoA) can be
+selected using the `--with-buffer-layout=<value>` flag. `soa` requires
+`--with-particle-access=global-var`. For a correctness check of the buffer
+layouts, see `--enable-buffer-dump` in `sim/README.md`.
+
 
 
 
@@ -143,6 +148,7 @@ The contents should be the following:
 # memory layout: XXX [aos, soa, pack_gradient, pack_force, pack_shared]
 # access variant: XXX [part-struct, global-var, explicit-var]
 # loop splitting variant: [none, by-struct, by-element]
+# buffer layout: [aos, soa]
 # vectorization: 0 or 1
 # packed structs: 0 or 1
 # reproduced measurements: path/to/root/dir/of/measurements
