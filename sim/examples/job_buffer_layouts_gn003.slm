@@ -1,0 +1,187 @@
+#!/usr/bin/bash -l
+
+#SBATCH --job-name buf-gh
+#SBATCH --time 06:00:00
+#SBATCH --partition gracehopper
+#SBATCH --account do016
+#SBATCH --exclusive
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=72
+#SBATCH --output %x_%j.out
+#SBATCH --nodelist=gn003
+
+# GPU transfer buffer layout comparison on Grace Hopper (gn003, aarch64),
+# global-var particle access.
+#
+# The work is split into separate jobs selected by MODE, so that each fits in
+# the partition's time limit:
+#
+#   MODE=build  build all executables for BUFFER on the node (-march=native)
+#   MODE=run    replay the 5-step logs of experiment DIR for BUFFER
+#
+# Both are resumable: existing executables and results are skipped, so a job
+# that hits the time limit can simply be resubmitted. Submit from the directory
+# where results should go, e.g. (see the end of this file):
+#
+#   sbatch --export=ALL,MODE=build,BUFFER=soa,REPO=/path/to/swiftgpupacksim job_buffer_layouts_gn003.slm
+#   sbatch --export=ALL,MODE=run,BUFFER=soa,DIR=EAGLE25_72threads,REPO=... job_buffer_layouts_gn003.slm
+#
+# Results: <submit dir>/<NODE>_5steps_buffer-<BUFFER>/<DIR>_global-var_<split>_noflush/results_<layout>.csv
+#
+# Toolchain: `module restore $MODULE_COLLECTION` (default gpu_swift_gn002, as
+# in job_full_gn003.slm), which provides the compiler, nvcc and likwid-pin.
+#
+# Other nodes: NODE (default gn003) names the executables, build, work and
+# result folders, so results of different nodes never mix. It must match the
+# host name. For another Grace Hopper node, also pass --nodelist=<node> to
+# sbatch; on a node without Slurm (e.g. gn002), set NODE and run the script
+# with `bash -l` from the results directory.
+# RES_PREFIX (default <submit dir>/<NODE>_5steps): results go to
+# <RES_PREFIX>_buffer-<BUFFER>/; BUILD_SUFFIX is appended to the bin, build and
+# work folders (fresh executables next to older ones). The build log is copied
+# to the results folder; every run folder gets git_commit.txt.
+# Optional: LOAD_LOG=<file> appends a load snapshot (uptime, top 5 processes,
+# GPU compute apps) before and after every run, e.g. on a shared node.
+
+set -e
+
+: "${MODE:?set MODE=build or MODE=run}"
+: "${BUFFER:?set BUFFER=aos or BUFFER=soa}"
+: "${REPO:?set REPO to the swiftgpupacksim repository root}"
+
+NODE="${NODE:-gn003}"
+if [[ "$(hostname -s)" != "$NODE" ]]; then
+  echo "ERROR: NODE=$NODE but running on $(hostname -s)"
+  exit 2
+fi
+# logs were recorded on gn002
+DATANODE=gn002
+RUNDIR="${SLURM_SUBMIT_DIR:-$PWD}"
+BUILD_SUFFIX="${BUILD_SUFFIX:-}"
+BINDIR="$RUNDIR/bin_${NODE}${BUILD_SUFFIX}"
+RES_PREFIX="${RES_PREFIX:-$RUNDIR/${NODE}_5steps}"
+RESDIR="${RES_PREFIX}_buffer-${BUFFER}"
+
+# The build copies $REPO/sim, so results must not be written inside it
+case "$RUNDIR/" in
+"$(cd "$REPO/sim" && pwd)"/*)
+  echo "ERROR: submit from a directory outside $REPO/sim"
+  exit 2
+  ;;
+esac
+
+# commit(s) the executables of this buffer layout were built from (see the
+# .build files written by make_buffer_layout_variants.sh), recorded in every
+# run folder
+record_commit() { # <run folder>
+  [[ -f "$1/git_commit.txt" ]] && return 0
+  local built
+  built=$(cat "$BINDIR"/swiftgpupack_"$NODE"_*_"$BUFFER".build 2> /dev/null |
+    grep '^commit:' | sort | uniq -c || true)
+  {
+    echo "# executables built from:"
+    echo "${built:-unknown (no build records)}"
+    echo "# repo HEAD at run time: $(git -C "$REPO" rev-parse HEAD)"
+  } > "$1/git_commit.txt"
+}
+
+module restore "${MODULE_COLLECTION:-gpu_swift_gn002}"
+module list
+echo "host: $(hostname), job: ${SLURM_JOB_ID:-none}, mode: $MODE, buffer: $BUFFER"
+echo "repo: $REPO @ $(git -C "$REPO" rev-parse --short HEAD) ($(git -C "$REPO" rev-parse --abbrev-ref HEAD))"
+lscpu | grep -E "Architecture|Model name"
+
+load_snapshot() {
+  [[ -n "${LOAD_LOG:-}" ]] || return 0
+  {
+    echo "=== $(date -Is) $1"
+    uptime
+    ps -eo user,pcpu,pmem,etime,comm --sort=-pcpu | head -6
+    nvidia-smi --query-compute-apps=pid,process_name,used_memory --format=csv 2>&1 || true
+  } >> "$LOAD_LOG"
+}
+
+if [[ "$MODE" == "build" ]]; then
+
+  BUILDDIR="$RUNDIR/build_${NODE}_${BUFFER}${BUILD_SUFFIX}"
+  mkdir -p "$BUILDDIR" "$BINDIR"
+  rsync -a --delete --exclude '/swiftgpupack' --exclude '/swiftgpupack_*' \
+    --exclude '/buffer_check' "$REPO/sim/" "$BUILDDIR/sim/"
+  GIT_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
+  git -C "$REPO" diff --quiet HEAD -- sim || GIT_COMMIT="$GIT_COMMIT (with uncommitted changes)"
+  export GIT_COMMIT
+  "$BUILDDIR/sim/make_buffer_layout_variants.sh" "$NODE" "$BINDIR" \
+    --buffers "$BUFFER" -j 64 > "$BUILDDIR/build.log" 2>&1 ||
+    { tail -50 "$BUILDDIR/build.log"; exit 1; }
+  # 5 splits x 10 layouts unless restricted via SPLITS/LAYOUTS (for tests)
+  n_expected=50
+  if [[ -n "${SPLITS:-}${LAYOUTS:-}" ]]; then
+    n_expected=$(($(echo ${SPLITS:-x x x x x} | wc -w) * $(echo ${LAYOUTS:-x x x x x x x x x x} | wc -w)))
+  fi
+  n=$(ls "$BINDIR"/swiftgpupack_"$NODE"_*_global-var_*_"$BUFFER" 2> /dev/null | wc -l)
+  [[ "$n" -ge "$n_expected" ]] || { echo "ERROR: only $n/$n_expected executables in $BINDIR"; exit 1; }
+  mkdir -p "$RESDIR"
+  cp "$BUILDDIR/build.log" "$RESDIR/build_${NODE}_${BUFFER}.log"
+  echo "build done ($n executables)"
+
+elif [[ "$MODE" == "run" ]]; then
+
+  : "${DIR:?set DIR to the experiment directory, e.g. EAGLE25_72threads}"
+  [[ -d "$REPO/data/$DATANODE/$DIR" ]] || { echo "ERROR: missing $REPO/data/$DATANODE/$DIR"; exit 2; }
+  command -v likwid-pin > /dev/null || { echo "likwid-pin not found"; exit 1; }
+
+  export OMP_PROC_BIND=true
+  NTHREADS=36
+  if [[ "$DIR" == *"_72thread"* ]]; then NTHREADS=72; fi
+  export OMP_NUM_THREADS=$NTHREADS
+
+  echo "results: $RESDIR"
+  WORKDIR="$RUNDIR/work_${NODE}_${BUFFER}_${DIR}${BUILD_SUFFIX}"
+  mkdir -p "$RESDIR" "$WORKDIR"
+  cd "$WORKDIR"
+  rm -f results_*.csv
+
+  part_access="global-var"
+
+  for loop in "none" "by-struct" "by-element" "by-type" "by-struct-and-type"; do
+
+    outdir="$RESDIR"/"$DIR"_"$part_access"_"$loop"_noflush
+    mkdir -p "$outdir"
+    record_commit "$outdir"
+
+    for layout in aos soa upstream pack-gradient pack-force pack-shared pack-force-type random-order pack-gradient-type pack-shared-type; do
+
+      outfile="$outdir"/results_"$layout".csv
+      if [[ -f "$outfile" ]]; then
+        echo "found $outfile, not rerunning"
+        continue
+      fi
+
+      ex="$BINDIR"/swiftgpupack_"$NODE"_"$layout"_"$part_access"_"$loop"_"$BUFFER"
+      echo "running $ex on $DIR"
+      load_snapshot "before $DIR $loop $layout $BUFFER"
+      likwid-pin --quiet -c N:0-"$((NTHREADS - 1))" \
+        "$ex" -s 5 --noflush "$REPO/data/$DATANODE/$DIR"
+      load_snapshot "after $DIR $loop $layout $BUFFER"
+      mv results_"$layout".csv "$outfile"
+      echo "written $outfile"
+
+    done
+  done
+
+else
+  echo "unknown MODE '$MODE'"
+  exit 1
+fi
+
+echo "all done"
+
+# Submission (from the results directory, REPO set):
+#   b=$(sbatch --parsable --export=ALL,MODE=build,BUFFER=aos,REPO=$REPO job_buffer_layouts_gn003.slm)
+#   for d in EAGLE25_72threads Gresho256_72threads EAGLE25_36threads Gresho256_36threads; do
+#     sbatch --dependency=afterok:$b --kill-on-invalid-dep=yes \
+#       --export=ALL,MODE=run,BUFFER=aos,DIR=$d,REPO=$REPO job_buffer_layouts_gn003.slm
+#   done
+# and the same for BUFFER=soa. A run job that hits the time limit can be
+# resubmitted with the same command (finished runs are skipped).
