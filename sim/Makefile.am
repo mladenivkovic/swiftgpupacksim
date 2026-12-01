@@ -41,4 +41,4 @@ swiftgpupack_CFLAGS = $(AM_CFLAGS) $(CUDA_CFLAGS) $(MYFLAGS)
 swiftgpupack_LDADD =  src/libswiftgpupacksim.la $(AM_LDFLAGS) $(EXTRA_LIBS) $(CUDA_LDFLAGS) $(CUDA_LIBS)
 
 # Non-standard files that should be part of the distribution.
-EXTRA_DIST = 
+EXTRA_DIST = src/swift_placeholders/cuda/generate_gpu_part_buffer_access.py

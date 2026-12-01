@@ -22,3 +22,16 @@ Contents
   Same as run_struct_alignment_[gn001, gn002].sh, but for testing (the run and
   plotting scripts, mainly) on a local machine.
 
+
+
+- job_buffer_layouts_dine2.slm, job_buffer_layouts_gn003.slm
+
+  GPU transfer buffer layout comparison (--with-buffer-layout=aos/soa) for all
+  particle layouts and loop splits, global-var particle access, 5 steps,
+  --noflush. The executables are built on the node with
+  `swiftgpupacksim/sim/make_buffer_layout_variants.sh`; one job (dine2) or one
+  build job plus one run job per experiment (gn003) per buffer layout. Submit
+  from the directory where the results should go, with BUFFER and REPO set;
+  see the comment at the top of each script. Results can be plotted with
+  `utils/compare_buffer_layouts.py` and
+  `utils/plot_buffer_layouts_paperstyle.py`.
