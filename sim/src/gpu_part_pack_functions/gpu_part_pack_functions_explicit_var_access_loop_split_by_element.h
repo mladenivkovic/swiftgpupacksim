@@ -108,10 +108,12 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_density(
     if (!part_is_active_explicit(pd, i, e)) continue;
     struct gpu_part_recv_d pr = parts_recv[i];
 
-    float* rot_v = part_get_rot_v_explicit(pd, i);
-    rot_v[0] += pr.rot_vx_div_v.x;
-    rot_v[1] += pr.rot_vx_div_v.y;
-    rot_v[2] += pr.rot_vx_div_v.z;
+    part_set_rot_v_ind_explicit(
+        pd, i, 0, part_get_rot_v_ind_explicit(pd, i, 0) + pr.rot_vx_div_v.x);
+    part_set_rot_v_ind_explicit(
+        pd, i, 1, part_get_rot_v_ind_explicit(pd, i, 1) + pr.rot_vx_div_v.y);
+    part_set_rot_v_ind_explicit(
+        pd, i, 2, part_get_rot_v_ind_explicit(pd, i, 2) + pr.rot_vx_div_v.z);
   }
 
 #ifdef VECTORIZE
@@ -202,10 +204,12 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_force(
     if (!part_is_active_explicit(pd, i, e)) continue;
     struct gpu_part_recv_f pr = parts_recv[i];
 
-    float* a = part_get_a_hydro_explicit(pd, i);
-    a[0] += pr.a_hydro.x;
-    a[1] += pr.a_hydro.y;
-    a[2] += pr.a_hydro.z;
+    part_set_a_hydro_ind_explicit(
+        pd, i, 0, part_get_a_hydro_ind_explicit(pd, i, 0) + pr.a_hydro.x);
+    part_set_a_hydro_ind_explicit(
+        pd, i, 1, part_get_a_hydro_ind_explicit(pd, i, 1) + pr.a_hydro.y);
+    part_set_a_hydro_ind_explicit(
+        pd, i, 2, part_get_a_hydro_ind_explicit(pd, i, 2) + pr.a_hydro.z);
   }
 
 #ifdef VECTORIZE
