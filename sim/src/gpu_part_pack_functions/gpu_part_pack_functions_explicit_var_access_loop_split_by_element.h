@@ -108,10 +108,12 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_density(
     if (!part_is_active_explicit(pd, i, e)) continue;
     struct gpu_part_recv_d pr = parts_recv[i];
 
-    float* rot_v = part_get_rot_v_explicit(pd, i);
-    rot_v[0] += pr.rot_vx_div_v.x;
-    rot_v[1] += pr.rot_vx_div_v.y;
-    rot_v[2] += pr.rot_vx_div_v.z;
+    part_set_rot_v_ind_explicit(
+        pd, i, 0, part_get_rot_v_ind_explicit(pd, i, 0) + pr.rot_vx_div_v.x);
+    part_set_rot_v_ind_explicit(
+        pd, i, 1, part_get_rot_v_ind_explicit(pd, i, 1) + pr.rot_vx_div_v.y);
+    part_set_rot_v_ind_explicit(
+        pd, i, 2, part_get_rot_v_ind_explicit(pd, i, 2) + pr.rot_vx_div_v.z);
   }
 
 #ifdef VECTORIZE
@@ -202,10 +204,12 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_force(
     if (!part_is_active_explicit(pd, i, e)) continue;
     struct gpu_part_recv_f pr = parts_recv[i];
 
-    float* a = part_get_a_hydro_explicit(pd, i);
-    a[0] += pr.a_hydro.x;
-    a[1] += pr.a_hydro.y;
-    a[2] += pr.a_hydro.z;
+    part_set_a_hydro_ind_explicit(
+        pd, i, 0, part_get_a_hydro_ind_explicit(pd, i, 0) + pr.a_hydro.x);
+    part_set_a_hydro_ind_explicit(
+        pd, i, 1, part_get_a_hydro_ind_explicit(pd, i, 1) + pr.a_hydro.y);
+    part_set_a_hydro_ind_explicit(
+        pd, i, 2, part_get_a_hydro_ind_explicit(pd, i, 2) + pr.a_hydro.z);
   }
 
 #ifdef VECTORIZE
@@ -269,10 +273,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_density(
 #pragma omp simd
 #endif
   for (int i = 0; i < count; i++) {
-    const double* x = part_get_const_x_explicit(pd, i);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind_explicit(pd, i, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind_explicit(pd, i, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind_explicit(pd, i, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -286,10 +289,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_density(
 #pragma omp simd
 #endif
   for (int i = 0; i < count; i++) {
-    const float* v = part_get_const_v_explicit(pd, i);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind_explicit(pd, i, 0);
+    ps[i].vx_m.y = part_get_v_ind_explicit(pd, i, 1);
+    ps[i].vx_m.z = part_get_v_ind_explicit(pd, i, 2);
   }
 
 #ifdef VECTORIZE
@@ -335,10 +337,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_gradient(
 #pragma omp simd
 #endif
   for (int i = 0; i < count; i++) {
-    const double* x = part_get_const_x_explicit(pd, i);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind_explicit(pd, i, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind_explicit(pd, i, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind_explicit(pd, i, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -352,10 +353,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_gradient(
 #pragma omp simd
 #endif
   for (int i = 0; i < count; i++) {
-    const float* v = part_get_const_v_explicit(pd, i);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind_explicit(pd, i, 0);
+    ps[i].vx_m.y = part_get_v_ind_explicit(pd, i, 1);
+    ps[i].vx_m.z = part_get_v_ind_explicit(pd, i, 2);
   }
 
 #ifdef VECTORIZE
@@ -498,10 +498,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_force(
 #pragma omp simd
 #endif
   for (int i = 0; i < count; i++) {
-    const double* x = part_get_const_x_explicit(pd, i);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind_explicit(pd, i, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind_explicit(pd, i, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind_explicit(pd, i, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -515,10 +514,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_force(
 #pragma omp simd
 #endif
   for (int i = 0; i < count; i++) {
-    const float* v = part_get_const_v_explicit(pd, i);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind_explicit(pd, i, 0);
+    ps[i].vx_m.y = part_get_v_ind_explicit(pd, i, 1);
+    ps[i].vx_m.z = part_get_v_ind_explicit(pd, i, 2);
   }
 
 #ifdef VECTORIZE

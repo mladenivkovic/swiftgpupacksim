@@ -103,10 +103,12 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_density(
         part_get_wcount_dh_global(pi) + pr.rho_rhodh_wcount_wcount_dh.w;
     part_set_wcount_dh_global(pi, wcount_dh);
 
-    float* rot_v = part_get_rot_v_global(pi);
-    rot_v[0] += pr.rot_vx_div_v.x;
-    rot_v[1] += pr.rot_vx_div_v.y;
-    rot_v[2] += pr.rot_vx_div_v.z;
+    part_set_rot_v_ind_global(
+        pi, 0, part_get_rot_v_ind_global(pi, 0) + pr.rot_vx_div_v.x);
+    part_set_rot_v_ind_global(
+        pi, 1, part_get_rot_v_ind_global(pi, 1) + pr.rot_vx_div_v.y);
+    part_set_rot_v_ind_global(
+        pi, 2, part_get_rot_v_ind_global(pi, 2) + pr.rot_vx_div_v.z);
 
     float div_v = part_get_div_v_global(pi) + pr.rot_vx_div_v.w;
     part_set_div_v_global(pi, div_v);
@@ -186,10 +188,12 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_force(
 
     struct gpu_part_recv_f pr = parts_recv[i];
 
-    float* a = part_get_a_hydro_global(pi);
-    a[0] += pr.a_hydro.x;
-    a[1] += pr.a_hydro.y;
-    a[2] += pr.a_hydro.z;
+    part_set_a_hydro_ind_global(
+        pi, 0, part_get_a_hydro_ind_global(pi, 0) + pr.a_hydro.x);
+    part_set_a_hydro_ind_global(
+        pi, 1, part_get_a_hydro_ind_global(pi, 1) + pr.a_hydro.y);
+    part_set_a_hydro_ind_global(
+        pi, 2, part_get_a_hydro_ind_global(pi, 2) + pr.a_hydro.z);
 
     float u_dt = pr.udt_hdt_minngbtb.x + part_get_u_dt_global(pi);
     part_set_u_dt_global(pi, u_dt);
@@ -248,10 +252,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_density(
     ptrdiff_t pi = i + first;
     /* struct x_h_v_m or struct x_h_v_m_double */
 
-    const double* x = part_get_const_x_global(pi);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind_global(pi, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind_global(pi, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind_global(pi, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -263,10 +266,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_density(
 
     ps[i].x_h.w = part_get_h_global(pi);
 
-    const float* v = part_get_const_v_global(pi);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind_global(pi, 0);
+    ps[i].vx_m.y = part_get_v_ind_global(pi, 1);
+    ps[i].vx_m.z = part_get_v_ind_global(pi, 2);
     ps[i].vx_m.w = part_get_mass_global(pi);
   }
 
@@ -313,10 +315,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_gradient(
     ptrdiff_t pi = i + first;
     /* struct x_h_v_m */
 
-    const double* x = part_get_const_x_global(pi);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind_global(pi, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind_global(pi, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind_global(pi, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -328,10 +329,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_gradient(
 
     ps[i].x_h.w = part_get_h_global(pi);
 
-    const float* v = part_get_const_v_global(pi);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind_global(pi, 0);
+    ps[i].vx_m.y = part_get_v_ind_global(pi, 1);
+    ps[i].vx_m.z = part_get_v_ind_global(pi, 2);
     ps[i].vx_m.w = part_get_mass_global(pi);
   }
 
@@ -517,10 +517,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_force(
     ptrdiff_t pi = i + first;
     /* struct x_h_v_m */
 
-    const double* x = part_get_const_x_global(pi);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind_global(pi, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind_global(pi, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind_global(pi, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -532,10 +531,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_force(
 
     ps[i].x_h.w = part_get_h_global(pi);
 
-    const float* v = part_get_const_v_global(pi);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind_global(pi, 0);
+    ps[i].vx_m.y = part_get_v_ind_global(pi, 1);
+    ps[i].vx_m.z = part_get_v_ind_global(pi, 2);
     ps[i].vx_m.w = part_get_mass_global(pi);
   }
 
