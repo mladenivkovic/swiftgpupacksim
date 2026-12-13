@@ -109,10 +109,9 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_density(
     if (!part_is_active(p, e)) continue;
     struct gpu_part_recv_d pr = parts_recv[i];
 
-    float* rot_v = part_get_rot_v(p);
-    rot_v[0] += pr.rot_vx_div_v.x;
-    rot_v[1] += pr.rot_vx_div_v.y;
-    rot_v[2] += pr.rot_vx_div_v.z;
+    part_set_rot_v_ind(p, 0, part_get_rot_v_ind(p, 0) + pr.rot_vx_div_v.x);
+    part_set_rot_v_ind(p, 1, part_get_rot_v_ind(p, 1) + pr.rot_vx_div_v.y);
+    part_set_rot_v_ind(p, 2, part_get_rot_v_ind(p, 2) + pr.rot_vx_div_v.z);
   }
 
 #ifdef VECTORIZE
@@ -209,10 +208,9 @@ __attribute__((always_inline)) INLINE static void gpu_unpack_part_force(
     if (!part_is_active(p, e)) continue;
     struct gpu_part_recv_f pr = parts_recv[i];
 
-    float* a = part_get_a_hydro(p);
-    a[0] += pr.a_hydro.x;
-    a[1] += pr.a_hydro.y;
-    a[2] += pr.a_hydro.z;
+    part_set_a_hydro_ind(p, 0, part_get_a_hydro_ind(p, 0) + pr.a_hydro.x);
+    part_set_a_hydro_ind(p, 1, part_get_a_hydro_ind(p, 1) + pr.a_hydro.y);
+    part_set_a_hydro_ind(p, 2, part_get_a_hydro_ind(p, 2) + pr.a_hydro.z);
   }
 
 #ifdef VECTORIZE
@@ -282,10 +280,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_density(
   for (int i = 0; i < count; i++) {
     const struct part* restrict p = &parts[i];
 
-    const double* x = part_get_const_x(p);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind(p, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind(p, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind(p, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -302,10 +299,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_density(
   for (int i = 0; i < count; i++) {
     const struct part* restrict p = &parts[i];
 
-    const float* v = part_get_const_v(p);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind(p, 0);
+    ps[i].vx_m.y = part_get_v_ind(p, 1);
+    ps[i].vx_m.z = part_get_v_ind(p, 2);
   }
 
 #ifdef VECTORIZE
@@ -353,10 +349,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_gradient(
 #endif
   for (int i = 0; i < count; i++) {
     const struct part* restrict p = &parts[i];
-    const double* x = part_get_const_x(p);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind(p, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind(p, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind(p, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -372,10 +367,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_gradient(
 #endif
   for (int i = 0; i < count; i++) {
     const struct part* restrict p = &parts[i];
-    const float* v = part_get_const_v(p);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind(p, 0);
+    ps[i].vx_m.y = part_get_v_ind(p, 1);
+    ps[i].vx_m.z = part_get_v_ind(p, 2);
   }
 
 #ifdef VECTORIZE
@@ -527,10 +521,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_force(
 #endif
   for (int i = 0; i < count; i++) {
     const struct part* restrict p = &parts[i];
-    const double* x = part_get_const_x(p);
-    ps[i].x_h.x = x[0] - shift[0];
-    ps[i].x_h.y = x[1] - shift[1];
-    ps[i].x_h.z = x[2] - shift[2];
+    ps[i].x_h.x = part_get_x_ind(p, 0) - shift[0];
+    ps[i].x_h.y = part_get_x_ind(p, 1) - shift[1];
+    ps[i].x_h.z = part_get_x_ind(p, 2) - shift[2];
   }
 
 #ifdef VECTORIZE
@@ -546,10 +539,9 @@ __attribute__((always_inline)) INLINE static void gpu_pack_part_force(
 #endif
   for (int i = 0; i < count; i++) {
     const struct part* restrict p = &parts[i];
-    const float* v = part_get_const_v(p);
-    ps[i].vx_m.x = v[0];
-    ps[i].vx_m.y = v[1];
-    ps[i].vx_m.z = v[2];
+    ps[i].vx_m.x = part_get_v_ind(p, 0);
+    ps[i].vx_m.y = part_get_v_ind(p, 1);
+    ps[i].vx_m.z = part_get_v_ind(p, 2);
   }
 
 #ifdef VECTORIZE
